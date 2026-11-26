@@ -7,6 +7,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 const tidyQuestion = require('./public/question-tidy');
 const { guard, guardInfo } = require('./lib/guard');
 const { deleteAccountRoute } = require('./lib/account');
+const db = require('./lib/db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -1716,7 +1717,7 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
 // Health probe. Deliberately public and minimal: model names, the fallback id and the
 // json-mode flag used to be listed here, which handily fingerprint which code path a server
 // is on. The detailed view requires HEALTH_TOKEN, so operators keep the diagnostics.
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
   const token = process.env.HEALTH_TOKEN;
   const wantsDetail = token && req.query.token === token;
   if (!wantsDetail) {
@@ -1734,6 +1735,8 @@ app.get('/api/health', (req, res) => {
     questionTypes: QUESTION_TYPES,
     defaultQuestionType: DEFAULT_QUESTION_TYPE,
     guard: guardInfo,
+    // Only in the token-gated view: a public probe would wake a scaled-to-zero compute.
+    database: await db.checkDatabase(),
     diagram: { maxLabels: DIAGRAM_MAX_LABELS, minLabels: DIAGRAM_MIN_LABELS, maxImageMB: (DIAGRAM_MAX_IMAGE_CHARS / 1024 / 1024).toFixed(1) },
     routes: [
       'GET /api/config',
